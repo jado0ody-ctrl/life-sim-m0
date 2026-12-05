@@ -1,0 +1,111 @@
+name: Build M0 APK
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  # Pinned toolchain. SUMS_SHA256 is the SHA-256 of the official SHA512-SUMS.txt for 4.7.2-stable,
+  # taken from an independent mirror (SourceForge), so the checksum file itself is checked too.
+  RELEASE_URL: https://github.com/godotengine/godot/releases/download/4.7.2-stable
+  SUMS_SHA256: b8bdff6704f833e7a021df16ec08e1478edd5a285c1f894929b91a7f74a5c7c0
+  GODOT_DIR: 4.7.2.stable
+  GODOT_FILE: Godot_v4.7.2-stable_linux.x86_64.zip
+  TPZ_FILE: Godot_v4.7.2-stable_export_templates.tpz
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Stamp build id
+        run: echo "build ${GITHUB_RUN_NUMBER} ${GITHUB_SHA::7}" > build_info.txt
+
+      - name: Install pinned Godot + Android tools (checksums verified)
+        run: bash tools/setup_toolchain.sh
+
+      - name: Download CC0 assets (licence checked)
+        run: bash tools/fetch_assets.sh 2>&1 | tee -a logs-assets.txt
+
+      - name: Automated Linux checks (not Android, not performance)
+        run: bash tools/run_tests.sh
+
+      - name: Export Android APK
+        run: bash tools/export_apk.sh
+
+      - name: Upload APK artifact
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lifesim-m0-apk
+          path: build/lifesim-m0-debug.apk
+          retention-days: 30
+
+      - name: Publish APK as a release (direct download link)
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="m0-build-${GITHUB_RUN_NUMBER}"
+          gh release create "$TAG" build/lifesim-m0-debug.apk \
+            --title "M0 build ${GITHUB_RUN_NUMBER}" \
+            --notes "Debug APK for the Redmi Note 10S test. Built from ${GITHUB_SHA::7}. NOT yet tested on a phone."
+          echo "RELEASE_TAG=$TAG" >> "$GITHUB_ENV"
+
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "## M0 build ${GITHUB_RUN_NUMBER}"
+            echo
+            echo "### Toolchain"
+            echo '- Godot 4.7.2-stable (checksum-verified against official SHA512-SUMS.txt)'
+            if [ -f logs/tests.log ]; then
+              echo
+              echo "### LINUX AUTOMATED CHECKS - not Android, not performance"
+              echo '```'
+              grep -E "TEST_RESULT|STATIC_STATS" logs/tests.log || true
+              echo '```'
+            fi
+            if [ -f assets/asset_sources.txt ]; then
+              echo
+              echo "### Asset sources and licences"
+              echo '```'
+              cat assets/asset_sources.txt
+              echo '```'
+            fi
+            if [ -f logs/badging.log ]; then
+              echo
+              echo "### APK sanity check (automated)"
+              echo '```'
+              cat logs/badging.log logs/apk.sha256
+              echo '```'
+              echo
+              echo "**Not yet tested on a phone.** Performance and controls are UNKNOWN until you test."
+              if [ -n "${RELEASE_TAG:-}" ]; then
+                echo
+                echo "Download on the phone: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/releases/tag/${RELEASE_TAG}"
+              fi
+            fi
+            if [ "${{ job.status }}" != "success" ]; then
+              echo
+              echo "### BUILD FAILED - last log lines"
+              for f in logs-assets.txt logs/tests.log logs/export.log logs/import.log; do
+                [ -f "$f" ] && { echo "<details><summary>$f</summary>"; echo; echo '```'; tail -n 70 "$f"; echo '```'; echo "</details>"; }
+              done
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
