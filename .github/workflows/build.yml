@@ -16,6 +16,7 @@ env:
   GODOT_DIR: 4.7.2.stable
   GODOT_FILE: Godot_v4.7.2-stable_linux.x86_64.zip
   TPZ_FILE: Godot_v4.7.2-stable_export_templates.tpz
+  GH_REPO: ${{ github.repository }}
 
 jobs:
   build:
@@ -24,6 +25,8 @@ jobs:
     defaults:
       run:
         shell: bash
+        # The Godot project lives in this sub-folder of the repository.
+        working-directory: "lifesim-m0 (2)"
     steps:
       - uses: actions/checkout@v4
 
@@ -31,6 +34,13 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
+
+      - name: Show project folder (sanity check)
+        run: |
+          pwd
+          ls -la
+          test -f project.godot
+          test -f tools/setup_toolchain.sh
 
       - name: Stamp build id
         run: echo "build ${GITHUB_RUN_NUMBER} ${GITHUB_SHA::7}" > build_info.txt
@@ -47,12 +57,18 @@ jobs:
       - name: Export Android APK
         run: bash tools/export_apk.sh
 
+      - name: Copy APK to a simple path at the repository root
+        if: success()
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/apk-out"
+          cp build/lifesim-m0-debug.apk "$GITHUB_WORKSPACE/apk-out/lifesim-m0-debug.apk"
+
       - name: Upload APK artifact
         if: success()
         uses: actions/upload-artifact@v4
         with:
           name: lifesim-m0-apk
-          path: build/lifesim-m0-debug.apk
+          path: apk-out/lifesim-m0-debug.apk
           retention-days: 30
 
       - name: Publish APK as a release (direct download link)
@@ -61,7 +77,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="m0-build-${GITHUB_RUN_NUMBER}"
-          gh release create "$TAG" build/lifesim-m0-debug.apk \
+          gh release create "$TAG" "$GITHUB_WORKSPACE/apk-out/lifesim-m0-debug.apk" \
+            --target "$GITHUB_SHA" \
             --title "M0 build ${GITHUB_RUN_NUMBER}" \
             --notes "Debug APK for the Redmi Note 10S test. Built from ${GITHUB_SHA::7}. NOT yet tested on a phone."
           echo "RELEASE_TAG=$TAG" >> "$GITHUB_ENV"
