@@ -1,9 +1,9 @@
 extends SceneTree
 ## LINUX AUTOMATED CHECKS. These say nothing about Android or phone performance.
-
+ 
 var results: Array = []
-
-
+ 
+ 
 func _initialize() -> void:
     _t_replay()
     _t_no_network()
@@ -15,12 +15,12 @@ func _initialize() -> void:
         if not r[1]:
             failed = true
     quit(1 if failed else 0)
-
-
+ 
+ 
 func _check(test_name: String, ok: bool, detail: String = "") -> void:
     results.append([test_name, ok, detail])
-
-
+ 
+ 
 func _script_cmds() -> Array:
     return [
         {"type": "enter_house", "actor": "p1", "house": "house_1"},
@@ -29,8 +29,8 @@ func _script_cmds() -> Array:
         {"type": "toggle_light", "actor": "p1", "id": "lamp_1"},
         {"type": "exit_house", "actor": "p1"},
     ]
-
-
+ 
+ 
 func _t_replay() -> void:
     var a := Sim.new()
     var all_ok := true
@@ -45,21 +45,24 @@ func _t_replay() -> void:
     rejected = rejected and not s.submit({"type": "toggle_light", "actor": "p1", "id": "nope"})
     rejected = rejected and not s.submit({"type": "move_object", "actor": "p1", "id": "chair_1", "pos": [99.0, 0.0, 0.0]})
     _check("invalid_commands_rejected", rejected and s.command_log.is_empty())
-
-
+ 
+ 
 func _t_sim_is_pure_data() -> void:
     var s := Sim.new()
-    _check("sim_has_no_scene_nodes", s is RefCounted and not (s is Node))
-
-
+    # Check through a Variant: GDScript rejects "s is Node" at parse time because
+    # s is statically a Sim (RefCounted) and can never be a Node.
+    var v: Variant = s
+    _check("sim_has_no_scene_nodes", v is RefCounted and not (v is Node), "native base: " + s.get_class())
+ 
+ 
 func _scan(path: String, out: Array) -> void:
     for f in DirAccess.get_files_at(path):
         if f.ends_with(".gd"):
             out.append(path.path_join(f))
     for d in DirAccess.get_directories_at(path):
         _scan(path.path_join(d), out)
-
-
+ 
+ 
 func _t_no_network() -> void:
     var files: Array = []
     _scan("res://game", files)
@@ -72,8 +75,8 @@ func _t_no_network() -> void:
             if text.contains(tok):
                 hits.append("%s uses %s" % [p, tok])
     _check("no_networking_code", hits.is_empty(), "; ".join(hits) + " (scanned %d files)" % files.size())
-
-
+ 
+ 
 func _count_nodes(n: Node, acc: Dictionary) -> void:
     acc["nodes"] += 1
     if n is MeshInstance3D and (n as MeshInstance3D).mesh != null:
@@ -85,8 +88,8 @@ func _count_nodes(n: Node, acc: Dictionary) -> void:
                 acc["vertices"] += (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
     for c in n.get_children():
         _count_nodes(c, acc)
-
-
+ 
+ 
 func _t_assets_and_world() -> void:
     AssetLib.ensure()
     _check("asset_manifest_present", AssetLib.count() > 0, "%d glb files" % AssetLib.count())
@@ -115,3 +118,4 @@ func _t_assets_and_world() -> void:
     _count_nodes(w, acc)
     print("STATIC_STATS nodes=%d meshes=%d vertices=%d (static scene size, NOT a performance measurement)" % [acc["nodes"], acc["meshes"], acc["vertices"]])
     _check("scene_has_content", acc["meshes"] > 50, "%d meshes" % acc["meshes"])
+ 
