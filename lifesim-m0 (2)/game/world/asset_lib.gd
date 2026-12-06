@@ -48,9 +48,23 @@ static func find(pack: String, include: Array, exclude: Array = []) -> Array[Str
 
 
 static func instance(path: String) -> Node3D:
-    var ps = load(path)
-    if ps is PackedScene:
-        return (ps as PackedScene).instantiate() as Node3D
+    ## Handles every resource type the project's model formats produce:
+    ## glb / gltf / fbx / dae import as PackedScene, obj imports as a plain Mesh.
+    ## Anything else (or a scene whose root is not a Node3D) returns null; callers report it.
+    var res = load(path)
+    if res is PackedScene:
+        var n := (res as PackedScene).instantiate()
+        if n is Node3D:
+            return n as Node3D
+        if n != null:
+            n.free()
+        return null
+    if res is Mesh:
+        var holder := Node3D.new()
+        var mi := MeshInstance3D.new()
+        mi.mesh = res as Mesh
+        holder.add_child(mi)
+        return holder
     return null
 
 
