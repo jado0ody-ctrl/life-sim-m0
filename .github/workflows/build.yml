@@ -26,6 +26,7 @@ jobs:
       run:
         shell: bash
         # The Godot project lives in this sub-folder of the repository.
+        # Every "run" step below starts here; only upload-artifact needs repo-root paths.
         working-directory: "lifesim-m0 (2)"
     steps:
       - uses: actions/checkout@v4
@@ -41,6 +42,7 @@ jobs:
           ls -la
           test -f project.godot
           test -f tools/setup_toolchain.sh
+          test -f tests/asset_probe.gd
 
       - name: Stamp build id
         run: echo "build ${GITHUB_RUN_NUMBER} ${GITHUB_SHA::7}" > build_info.txt
@@ -51,7 +53,7 @@ jobs:
       - name: Download CC0 assets (licence checked)
         run: bash tools/fetch_assets.sh 2>&1 | tee -a logs-assets.txt
 
-      - name: Automated Linux checks (not Android, not performance)
+      - name: Import assets, probe models, run Linux checks (not Android, not performance)
         run: bash tools/run_tests.sh
 
       - name: Export Android APK
@@ -85,12 +87,21 @@ jobs:
 
       - name: Summary
         if: always()
+        env:
+          JOB_STATUS: ${{ job.status }}
         run: |
           {
             echo "## M0 build ${GITHUB_RUN_NUMBER}"
             echo
             echo "### Toolchain"
-            echo '- Godot 4.7.2-stable (checksum-verified against official SHA512-SUMS.txt)'
+            echo "- Godot 4.7.2-stable (checksum-verified against the official SHA512-SUMS.txt)"
+            if [ -f logs/probe.log ]; then
+              echo
+              echo "### ASSET IMPORT PROBE - Linux, real Godot import of the downloaded models"
+              echo '```'
+              grep -E "TEST_RESULT|PROBE" logs/probe.log || true
+              echo '```'
+            fi
             if [ -f logs/tests.log ]; then
               echo
               echo "### LINUX AUTOMATED CHECKS - not Android, not performance"
@@ -100,7 +111,7 @@ jobs:
             fi
             if [ -f assets/asset_sources.txt ]; then
               echo
-              echo "### Asset sources and licences"
+              echo "### Asset sources, licences and pack contents"
               echo '```'
               cat assets/asset_sources.txt
               echo '```'
@@ -118,11 +129,18 @@ jobs:
                 echo "Download on the phone: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/releases/tag/${RELEASE_TAG}"
               fi
             fi
-            if [ "${{ job.status }}" != "success" ]; then
+            if [ "$JOB_STATUS" != "success" ]; then
               echo
               echo "### BUILD FAILED - last log lines"
-              for f in logs-assets.txt logs/tests.log logs/export.log logs/import.log; do
-                [ -f "$f" ] && { echo "<details><summary>$f</summary>"; echo; echo '```'; tail -n 70 "$f"; echo '```'; echo "</details>"; }
+              for f in logs-assets.txt logs/import.log logs/probe.log logs/tests.log logs/export.log; do
+                if [ -f "$f" ]; then
+                  echo "<details><summary>$f</summary>"
+                  echo
+                  echo '```'
+                  tail -n 70 "$f"
+                  echo '```'
+                  echo "</details>"
+                fi
               done
             fi
           } >> "$GITHUB_STEP_SUMMARY"
