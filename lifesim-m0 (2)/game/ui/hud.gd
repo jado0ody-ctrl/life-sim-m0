@@ -84,7 +84,7 @@ func _build_report() -> void:
     var close := Button.new()
     close.text = "Close"
     close.custom_minimum_size = Vector2(200.0, 50.0)
-    close.pressed.connect(func() -> void: report_panel.visible = false)
+    close.pressed.connect(func() -> void: show_menu(true))
     box.add_child(close)
     add_child(report_panel)
     report_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
