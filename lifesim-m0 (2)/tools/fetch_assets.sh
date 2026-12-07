@@ -16,34 +16,62 @@ declare -A OGA=(
   [blocky-characters]="https://opengameart.org/content/blocky-characters"
 )
 
-find_link() { # $1 = html file, $2 = base url
-  grep -oE 'https?://[^"'"'"' <>]+\.zip|/(media|sites)/[^"'"'"' <>]+\.zip' "$1" | head -1 | while read -r l; do
-    case "$l" in
-      http*) echo "$l" ;;
-      *) echo "$2$l" ;;
-    esac
-  done
+# all distinct .zip links on a page (absolute or site-relative), max 8, in page order
+find_links() { # $1 = html file, $2 = base url
+  sed -e 's#\\/#/#g' -e 's/&amp;/\&/g' "$1" \
+    | grep -oE 'https?://[^"'"'"' <>()]+\.zip|/(media|sites)/[^"'"'"' <>()]+\.zip' \
+    | awk '!seen[$0]++' | head -8 \
+    | while read -r l; do
+        case "$l" in
+          http*) echo "$l" ;;
+          *) echo "$2$l" ;;
+        esac
+      done
+}
+
+# a zip is usable if it is a valid archive AND contains at least one importable model (glb/gltf/fbx/dae/obj)
+usable_zip() {
+  unzip -tq "$1" >/dev/null 2>&1 || return 1
+  unzip -Z1 "$1" > dl/_list.txt 2>/dev/null || return 1
+  grep -qiE '\.(glb|gltf|fbx|dae|obj)$' dl/_list.txt
 }
 
 for slug in city-kit-suburban furniture-kit blocky-characters; do
   echo "== $slug"
   zip="dl/$slug.zip"
   got=""
-  for attempt in "kenney|https://kenney.nl/assets/$slug|https://kenney.nl" "oga|${OGA[$slug]}|https://opengameart.org"; do
-    IFS='|' read -r label page base <<< "$attempt"
-    if curl -fsSL -A "$UA" -o "dl/$slug.$label.html" "$page"; then
-      link=$(find_link "dl/$slug.$label.html" "$base" || true)
-      if [ -n "$link" ] && curl -fsSL -A "$UA" -o "$zip" "$link" && unzip -tq "$zip" >/dev/null 2>&1; then
-        got="$label $link"
-        break
-      fi
-      echo "  $label: no usable zip link on $page"
+  # 1) a zip you committed yourself (assets-src/<slug>.zip) always wins - the safe way around a site change
+  if [ -f "assets-src/$slug.zip" ]; then
+    if usable_zip "assets-src/$slug.zip"; then
+      cp "assets-src/$slug.zip" "$zip"
+      got="local assets-src/$slug.zip"
     else
-      echo "  $label: page fetch failed ($page)"
+      echo "  assets-src/$slug.zip exists but is not a usable zip with model files"
     fi
-  done
+  fi
+  # 2) kenney.nl page, then 3) OpenGameArt page; every .zip link on the page is tried, not only the first
+  if [ -z "$got" ]; then
+    for attempt in "kenney|https://kenney.nl/assets/$slug|https://kenney.nl" "oga|${OGA[$slug]}|https://opengameart.org"; do
+      IFS='|' read -r label page base <<< "$attempt"
+      if curl -fsSL --retry 2 --max-time 90 -A "$UA" -o "dl/$slug.$label.html" "$page"; then
+        links=$(find_links "dl/$slug.$label.html" "$base" || true)
+        for link in $links; do
+          echo "  $label candidate: $link"
+          if curl -fsSL --retry 2 --max-time 180 -A "$UA" -o "$zip" "$link" && usable_zip "$zip"; then
+            got="$label $link"
+            break
+          fi
+        done
+        if [ -n "$got" ]; then break; fi
+        echo "  $label: no usable zip link on $page"
+      else
+        echo "  $label: page fetch failed ($page)"
+      fi
+    done
+  fi
   if [ -z "$got" ]; then
     echo "ASSET_FETCH_FAILED $slug"
+    echo "FIX: download the pack zip yourself and commit it as assets-src/$slug.zip next to project.godot (CC0, a few MB), then re-run."
     for f in dl/$slug.*.html; do [ -f "$f" ] && { echo "--- zip-ish lines in $f"; grep -oiE '[^"]{0,80}(zip|download)[^"]{0,80}' "$f" | head -15; }; done
     exit 1
   fi
