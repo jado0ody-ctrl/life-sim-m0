@@ -11,6 +11,10 @@ const ROOM_W := 8.0
 const ROOM_D := 6.0
 const ROOM_H := 3.0
 const LOT_X := [-27.0, -9.0, 9.0, 27.0]
+const HOUSE_TINTS := [
+    Color(1.0, 1.0, 1.0), Color(1.0, 0.93, 0.88), Color(0.90, 0.96, 1.0),
+    Color(1.0, 1.0, 0.88), Color(0.95, 0.90, 1.0), Color(0.90, 1.0, 0.93),
+]
 
 var sim: Sim
 var missing: Array[String] = []
@@ -43,6 +47,7 @@ func build(p_sim: Sim) -> void:
     _trees()
     _interior()
     _npcs()
+    ToonStyle.apply(self)
     sim.command_applied.connect(_on_command)
 
 
@@ -94,35 +99,96 @@ func _environment() -> void:
     var env := Environment.new()
     env.background_mode = Environment.BG_SKY
     var sky := Sky.new()
-    var sm := ProceduralSkyMaterial.new()
-    sm.sky_top_color = Color(0.36, 0.60, 0.88)
-    sm.sky_horizon_color = Color(0.78, 0.88, 0.96)
-    sm.ground_horizon_color = Color(0.78, 0.88, 0.96)
-    sm.ground_bottom_color = Color(0.45, 0.55, 0.45)
-    sky.sky_material = sm
+    var sky_mat := ShaderMaterial.new()
+    sky_mat.shader = load("res://game/style/anime_sky.gdshader") as Shader
+    sky.sky_material = sky_mat
     env.sky = sky
-    env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-    env.ambient_light_energy = 0.9
+    env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+    env.ambient_light_color = Color(0.62, 0.72, 0.95)
+    env.ambient_light_energy = 0.8
+    env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
     var we := WorldEnvironment.new()
     we.environment = env
     add_child(we)
     sun = DirectionalLight3D.new()
-    sun.rotation_degrees = Vector3(-50.0, -30.0, 0.0)
-    sun.light_energy = 1.1
+    sun.rotation_degrees = Vector3(-42.0, -35.0, 0.0)
+    sun.light_color = Color(1.0, 0.95, 0.86)
+    sun.light_energy = 1.25
     sun.light_cull_mask = 1
-    sun.shadow_enabled = false
-    sun.directional_shadow_max_distance = 45.0
+    sun.shadow_enabled = true
+    sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+    sun.directional_shadow_max_distance = 40.0
+    sun.shadow_bias = 0.04
+    sun.shadow_normal_bias = 1.0
     add_child(sun)
     interior_env = Environment.new()
     interior_env.background_mode = Environment.BG_COLOR
     interior_env.background_color = Color(0.04, 0.04, 0.06)
     interior_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-    interior_env.ambient_light_color = Color(0.9, 0.85, 0.8)
-    interior_env.ambient_light_energy = 0.3
+    interior_env.ambient_light_color = Color(0.95, 0.88, 0.80)
+    interior_env.ambient_light_energy = 0.38
 
 
 func set_shadows(on: bool) -> void:
     sun.shadow_enabled = on
+
+
+func _flat(parent: Node3D, size: Vector3, pos: Vector3, mat: Material) -> MeshInstance3D:
+    var mi := MeshInstance3D.new()
+    var bm := BoxMesh.new()
+    bm.size = size
+    mi.mesh = bm
+    mi.material_override = mat
+    mi.position = pos
+    parent.add_child(mi)
+    return mi
+
+
+func _grass_texture() -> ImageTexture:
+    var img := Image.create(64, 64, true, Image.FORMAT_RGB8)
+    img.fill(Color(0.45, 0.74, 0.34))
+    var rng := RandomNumberGenerator.new()
+    rng.seed = 11
+    for i in range(70):
+        var cx := rng.randi_range(0, 63)
+        var cy := rng.randi_range(0, 63)
+        var tone := Color(0.40, 0.68, 0.30)
+        if rng.randf() < 0.5:
+            tone = Color(0.52, 0.80, 0.38)
+        for dx in range(-3, 4):
+            for dy in range(-2, 3):
+                if dx * dx + dy * dy * 2 <= 9:
+                    img.set_pixel((cx + dx + 64) % 64, (cy + dy + 64) % 64, tone)
+    img.generate_mipmaps()
+    return ImageTexture.create_from_image(img)
+
+
+func _plank_texture() -> ImageTexture:
+    var img := Image.create(128, 128, true, Image.FORMAT_RGB8)
+    var rng := RandomNumberGenerator.new()
+    rng.seed = 5
+    for p in range(4):
+        var d := rng.randf_range(-0.05, 0.06)
+        var base := Color(0.66 + d, 0.47 + d, 0.30 + d)
+        var seam := rng.randi_range(20, 108)
+        for x in range(p * 32, p * 32 + 32):
+            for y in range(128):
+                var c := base
+                if x == p * 32 or y == seam:
+                    c = Color(base.r * 0.72, base.g * 0.72, base.b * 0.72)
+                img.set_pixel(x, y, c)
+    img.generate_mipmaps()
+    return ImageTexture.create_from_image(img)
+
+
+func _window_texture() -> ImageTexture:
+    var img := Image.create(2, 32, false, Image.FORMAT_RGB8)
+    for y in range(32):
+        var k := float(y) / 31.0
+        var c := Color(0.45, 0.72, 1.0).lerp(Color(0.92, 0.97, 1.0), k)
+        img.set_pixel(0, y, c)
+        img.set_pixel(1, y, c)
+    return ImageTexture.create_from_image(img)
 
 
 func _road_texture() -> ImageTexture:
@@ -136,6 +202,17 @@ func _road_texture() -> ImageTexture:
 
 func _ground_and_road() -> void:
     _box(self, Vector3(260.0, 0.2, 260.0), Vector3(0.0, -0.1, 0.0), _mat(Color(0.47, 0.70, 0.36)))
+    var grass_mat := StandardMaterial3D.new()
+    grass_mat.albedo_texture = _grass_texture()
+    grass_mat.uv1_scale = Vector3(65.0, 65.0, 1.0)
+    grass_mat.roughness = 1.0
+    var grass_plane := PlaneMesh.new()
+    grass_plane.size = Vector2(260.0, 260.0)
+    var grass := MeshInstance3D.new()
+    grass.mesh = grass_plane
+    grass.material_override = grass_mat
+    grass.position = Vector3(0.0, 0.004, 0.0)
+    add_child(grass)
     _box(self, Vector3(140.0, 0.04, ROAD_HALF * 2.0), Vector3(0.0, 0.02, 0.0), _mat(Color(0.22, 0.23, 0.26)))
     # lane markings: a plane (UVs span 0-1) carrying a small repeating texture
     var road_mat := StandardMaterial3D.new()
@@ -175,6 +252,10 @@ func _houses() -> void:
             h.position = Vector3(x, 0.0, side * 15.0)
             h.rotation.y = PI if side > 0.0 else 0.0
             add_child(h)
+            ToonStyle.apply(h, HOUSE_TINTS[(idx - 1) % HOUSE_TINTS.size()])
+            var path_len := (15.0 - sz.z * 0.5) - (ROAD_HALF + SIDEWALK)
+            if path_len > 0.6:
+                _flat(self, Vector3(1.6, 0.05, path_len), Vector3(x, 0.025, side * (ROAD_HALF + SIDEWALK + path_len * 0.5)), _mat(Color(0.86, 0.80, 0.70)))
             var col := StaticBody3D.new()
             col.collision_layer = 1
             col.collision_mask = 0
@@ -255,10 +336,44 @@ func _interior() -> void:
     var ceil_mat := _mat(Color(0.97, 0.97, 0.97))
     _box(room, Vector3(ROOM_W + 0.4, 0.2, ROOM_D + 0.4), Vector3(0.0, -0.1, 0.0), floor_mat)
     _box(room, Vector3(ROOM_W + 0.4, 0.2, ROOM_D + 0.4), Vector3(0.0, ROOM_H + 0.1, 0.0), ceil_mat)
-    _box(room, Vector3(ROOM_W + 0.4, ROOM_H, 0.2), Vector3(0.0, ROOM_H * 0.5, -ROOM_D * 0.5 - 0.1), wall_mat)
+    _box(room, Vector3(ROOM_W + 0.4, ROOM_H, 0.2), Vector3(0.0, ROOM_H * 0.5, -ROOM_D * 0.5 - 0.1), _mat(Color(0.62, 0.82, 0.82)))
     _box(room, Vector3(ROOM_W + 0.4, ROOM_H, 0.2), Vector3(0.0, ROOM_H * 0.5, ROOM_D * 0.5 + 0.1), wall_mat)
     _box(room, Vector3(0.2, ROOM_H, ROOM_D + 0.4), Vector3(-ROOM_W * 0.5 - 0.1, ROOM_H * 0.5, 0.0), wall_mat)
     _box(room, Vector3(0.2, ROOM_H, ROOM_D + 0.4), Vector3(ROOM_W * 0.5 + 0.1, ROOM_H * 0.5, 0.0), wall_mat)
+    # wood plank floor, baseboards and a sunny window
+    var plank_mat := StandardMaterial3D.new()
+    plank_mat.albedo_texture = _plank_texture()
+    plank_mat.uv1_scale = Vector3(4.0, 3.0, 1.0)
+    plank_mat.roughness = 1.0
+    var plank_plane := PlaneMesh.new()
+    plank_plane.size = Vector2(ROOM_W, ROOM_D)
+    var planks := MeshInstance3D.new()
+    planks.mesh = plank_plane
+    planks.material_override = plank_mat
+    planks.position = Vector3(0.0, 0.004, 0.0)
+    room.add_child(planks)
+    var trim_mat := _mat(Color(0.45, 0.32, 0.22))
+    _flat(room, Vector3(ROOM_W, 0.14, 0.04), Vector3(0.0, 0.07, -ROOM_D * 0.5 + 0.02), trim_mat)
+    _flat(room, Vector3(0.04, 0.14, ROOM_D), Vector3(-ROOM_W * 0.5 + 0.02, 0.07, 0.0), trim_mat)
+    _flat(room, Vector3(0.04, 0.14, ROOM_D), Vector3(ROOM_W * 0.5 - 0.02, 0.07, 0.0), trim_mat)
+    var glass_mat := StandardMaterial3D.new()
+    glass_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+    glass_mat.albedo_texture = _window_texture()
+    var glass_mesh := QuadMesh.new()
+    glass_mesh.size = Vector2(1.5, 1.2)
+    var glass := MeshInstance3D.new()
+    glass.mesh = glass_mesh
+    glass.material_override = glass_mat
+    glass.position = Vector3(2.2, 1.7, -ROOM_D * 0.5 + 0.012)
+    room.add_child(glass)
+    var frame_mat := _mat(Color(0.97, 0.97, 0.95))
+    var wz := -ROOM_D * 0.5 + 0.03
+    _flat(room, Vector3(1.66, 0.08, 0.06), Vector3(2.2, 2.34, wz), frame_mat)
+    _flat(room, Vector3(1.66, 0.08, 0.06), Vector3(2.2, 1.06, wz), frame_mat)
+    _flat(room, Vector3(0.08, 1.28, 0.06), Vector3(1.41, 1.7, wz), frame_mat)
+    _flat(room, Vector3(0.08, 1.28, 0.06), Vector3(2.99, 1.7, wz), frame_mat)
+    _flat(room, Vector3(1.5, 0.04, 0.05), Vector3(2.2, 1.7, wz), frame_mat)
+    _flat(room, Vector3(0.04, 1.2, 0.05), Vector3(2.2, 1.7, wz), frame_mat)
     # door (exit) and light switch on the entrance wall
     var door_mesh := MeshInstance3D.new()
     var dm := BoxMesh.new()
