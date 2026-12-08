@@ -2,118 +2,130 @@ extends Node
 class_name DayNightController
 
 var world: World
+var outdoor_environment: Environment
+var sky_material: ShaderMaterial
+var sun: DirectionalLight3D
 
 
 func setup(target_world: World) -> void:
-    world = target_world
+	world = target_world
+
+	sun = world.get("sun") as DirectionalLight3D
+
+	for child in world.get_children():
+		if child is WorldEnvironment:
+			var world_environment := child as WorldEnvironment
+			outdoor_environment = world_environment.environment
+
+			if outdoor_environment != null and outdoor_environment.sky != null:
+				sky_material = outdoor_environment.sky.sky_material as ShaderMaterial
+
+			break
 
 
 func apply_time(data: Dictionary) -> void:
-    if world == null:
-        return
+	if sun == null or outdoor_environment == null:
+		return
 
-    if world.sun == null or world.outdoor_environment == null:
-        return
+	var hour: float = float(data.get("hour", 8))
+	var minute: float = float(data.get("minute", 0))
 
-    var hour: float = float(data.get("hour", 8))
-    var minute: float = float(data.get("minute", 0))
-    hour += minute / 60.0
+	hour += minute / 60.0
 
-    var daylight: float = clampf(
-        sin((hour - 6.0) * PI / 12.0),
-        0.0,
-        1.0
-    )
+	var daylight: float = clampf(
+		sin((hour - 6.0) * PI / 12.0),
+		0.0,
+		1.0
+	)
 
-    var dawn: float = 1.0 - clampf(
-        absf(hour - 6.0) / 2.0,
-        0.0,
-        1.0
-    )
+	var dawn: float = 1.0 - clampf(
+		absf(hour - 6.0) / 2.0,
+		0.0,
+		1.0
+	)
 
-    var dusk: float = 1.0 - clampf(
-        absf(hour - 18.0) / 2.0,
-        0.0,
-        1.0
-    )
+	var dusk: float = 1.0 - clampf(
+		absf(hour - 18.0) / 2.0,
+		0.0,
+		1.0
+	)
 
-    # Sun movement
-    world.sun.rotation_degrees.x = lerpf(
-        15.0,
-        -165.0,
-        clampf((hour - 6.0) / 12.0, 0.0, 1.0)
-    )
+	var sunrise_sunset: float = maxf(dawn, dusk)
 
-    world.sun.rotation_degrees.y = -35.0
+	var sun_progress: float = clampf(
+		(hour - 6.0) / 12.0,
+		0.0,
+		1.0
+	)
 
-    # Sun brightness and color
-    world.sun.light_energy = lerpf(0.04, 1.25, daylight)
+	sun.rotation_degrees = Vector3(
+		lerpf(-15.0, -165.0, sun_progress),
+		-35.0,
+		0.0
+	)
 
-    world.sun.light_color = Color(
-        1.0, 0.58, 0.38
-    ).lerp(
-        Color(1.0, 0.96, 0.86),
-        daylight
-    )
+	sun.light_energy = lerpf(0.04, 1.25, daylight)
 
-    # Ambient outdoor lighting
-    world.outdoor_environment.ambient_light_color = Color(
-        0.16, 0.20, 0.38
-    ).lerp(
-        Color(0.62, 0.72, 0.95),
-        daylight
-    )
+	sun.light_color = Color(
+		1.0, 0.58, 0.38
+	).lerp(
+		Color(1.0, 0.96, 0.86),
+		daylight
+	)
 
-    world.outdoor_environment.ambient_light_energy = lerpf(
-        0.22,
-        0.8,
-        daylight
-    )
+	outdoor_environment.ambient_light_color = Color(
+		0.16, 0.20, 0.38
+	).lerp(
+		Color(0.62, 0.72, 0.95),
+		daylight
+	)
 
-    # Anime sky colors
-    if world.sky_material != null:
-        var top: Color = Color(
-            0.035, 0.055, 0.16
-        ).lerp(
-            Color(0.27, 0.52, 0.95),
-            daylight
-        )
+	outdoor_environment.ambient_light_energy = lerpf(
+		0.22,
+		0.8,
+		daylight
+	)
 
-        var horizon: Color = Color(
-            0.10, 0.12, 0.25
-        ).lerp(
-            Color(1.0, 0.78, 0.62),
-            maxf(dawn, dusk)
-        )
+	if sky_material == null:
+		return
 
-        world.sky_material.set_shader_parameter(
-            "top_color", top
-        )
+	var top_color: Color = Color(
+		0.035, 0.055, 0.16
+	).lerp(
+		Color(0.27, 0.52, 0.95),
+		daylight
+	)
 
-        world.sky_material.set_shader_parameter(
-            "mid_color",
-            Color(0.12, 0.18, 0.38).lerp(
-                Color(0.58, 0.80, 1.0),
-                daylight
-            )
-        )
+	var middle_color: Color = Color(
+		0.12, 0.18, 0.38
+	).lerp(
+		Color(0.58, 0.80, 1.0),
+		daylight
+	)
 
-        world.sky_material.set_shader_parameter(
-            "horizon_color", horizon
-        )
+	var horizon_color: Color = Color(
+		0.10, 0.12, 0.25
+	).lerp(
+		Color(1.0, 0.78, 0.62),
+		sunrise_sunset
+	)
 
-        world.sky_material.set_shader_parameter(
-            "ground_color",
-            Color(0.10, 0.13, 0.18).lerp(
-                Color(0.62, 0.74, 0.58),
-                daylight
-            )
-        )
+	var ground_color: Color = Color(
+		0.10, 0.13, 0.18
+	).lerp(
+		Color(0.62, 0.74, 0.58),
+		daylight
+	)
 
-        world.sky_material.set_shader_parameter(
-            "cloud_color",
-            Color(0.28, 0.31, 0.42).lerp(
-                Color.WHITE,
-                daylight
-            )
-        )
+	var cloud_color: Color = Color(
+		0.28, 0.31, 0.42
+	).lerp(
+		Color.WHITE,
+		daylight
+	)
+
+	sky_material.set_shader_parameter("top_color", top_color)
+	sky_material.set_shader_parameter("mid_color", middle_color)
+	sky_material.set_shader_parameter("horizon_color", horizon_color)
+	sky_material.set_shader_parameter("ground_color", ground_color)
+	sky_material.set_shader_parameter("cloud_color", cloud_color)
