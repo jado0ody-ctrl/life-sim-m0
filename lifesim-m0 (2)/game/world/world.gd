@@ -1,7 +1,10 @@
+
 class_name World
 extends Node3D
 ## Builds the M0 neighbourhood, the enterable home interior and the NPC walkers.
 ## Pure presentation: all game state lives in Sim.
+
+const EnvironmentPolish = preload("res://game/world/environment_polish.gd")
 
 const HOUSE_WIDTH := 9.0
 const ROAD_HALF := 4.0
@@ -47,8 +50,8 @@ func build(p_sim: Sim) -> void:
     _trees()
     _interior()
     _npcs()
-    EnvironmentPolish.apply(self)
     ToonStyle.apply(self)
+    EnvironmentPolish.apply(self)
     sim.command_applied.connect(_on_command)
 
 
@@ -215,7 +218,6 @@ func _ground_and_road() -> void:
     grass.position = Vector3(0.0, 0.004, 0.0)
     add_child(grass)
     _box(self, Vector3(140.0, 0.04, ROAD_HALF * 2.0), Vector3(0.0, 0.02, 0.0), _mat(Color(0.22, 0.23, 0.26)))
-    # lane markings: a plane (UVs span 0-1) carrying a small repeating texture
     var road_mat := StandardMaterial3D.new()
     road_mat.albedo_texture = _road_texture()
     road_mat.uv1_scale = Vector3(35.0, 1.0, 1.0)
@@ -341,7 +343,6 @@ func _interior() -> void:
     _box(room, Vector3(ROOM_W + 0.4, ROOM_H, 0.2), Vector3(0.0, ROOM_H * 0.5, ROOM_D * 0.5 + 0.1), wall_mat)
     _box(room, Vector3(0.2, ROOM_H, ROOM_D + 0.4), Vector3(-ROOM_W * 0.5 - 0.1, ROOM_H * 0.5, 0.0), wall_mat)
     _box(room, Vector3(0.2, ROOM_H, ROOM_D + 0.4), Vector3(ROOM_W * 0.5 + 0.1, ROOM_H * 0.5, 0.0), wall_mat)
-    # wood plank floor, baseboards and a sunny window
     var plank_mat := StandardMaterial3D.new()
     plank_mat.albedo_texture = _plank_texture()
     plank_mat.uv1_scale = Vector3(4.0, 3.0, 1.0)
@@ -375,7 +376,6 @@ func _interior() -> void:
     _flat(room, Vector3(0.08, 1.28, 0.06), Vector3(2.99, 1.7, wz), frame_mat)
     _flat(room, Vector3(1.5, 0.04, 0.05), Vector3(2.2, 1.7, wz), frame_mat)
     _flat(room, Vector3(0.04, 1.2, 0.05), Vector3(2.2, 1.7, wz), frame_mat)
-    # door (exit) and light switch on the entrance wall
     var door_mesh := MeshInstance3D.new()
     var dm := BoxMesh.new()
     dm.size = Vector3(1.0, 2.1, 0.06)
@@ -392,11 +392,9 @@ func _interior() -> void:
     sw.position = Vector3(1.4, 1.3, ROOM_D * 0.5 - 0.015)
     room.add_child(sw)
     _trigger(room, Vector3(0.6, 0.6, 0.6), Vector3(1.4, 1.3, ROOM_D * 0.5 - 0.3), "switch", "lamp_1", "Light switch")
-    # furniture
     for entry in FURN:
         _place_furniture(room, entry)
     _place_chair(room)
-    # lights (interior-only via cull mask)
     var lamp := OmniLight3D.new()
     lamp.position = Vector3(3.0, 1.7, -2.2)
     lamp.omni_range = 8.0
