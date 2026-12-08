@@ -19,7 +19,7 @@ var controls: TouchControls
 var hud: Hud
 var perf: PerfRecorder
 var carrying: StaticBody3D = null
-var shadows := false
+var shadows := true
 var run_mode := ""
 var run_time := 0.0
 var run_length := 0.0
@@ -45,6 +45,8 @@ func _ready() -> void:
     layer.add_child(controls)
     hud = Hud.new()
     add_child(hud)
+    world.set_shadows(shadows)
+    hud.shadows_btn.text = "Shadows: ON" if shadows else "Shadows: OFF"
     perf = PerfRecorder.new()
     add_child(perf)
     controls.use_pressed.connect(_on_use)
