@@ -1,4 +1,3 @@
-
 extends RefCounted
 ## Egyptian-inspired residential neighbourhood.
 ## Procedural architecture and lightweight decorations for mobile devices.
@@ -70,10 +69,10 @@ static func _hide_old_houses_and_trees(root: Node3D) -> void:
 			if is_equal_approx(p.x, float(x)) and absf(p.z) > 14.9 and absf(p.z) < 15.1:
 				child.visible = false
 
-			var old_tree_a := float(x) + 6.5
-			var old_tree_b := float(x) - 5.5
+			var old_tree_a: float = float(x) + 6.5
+			var old_tree_b: float = float(x) - 5.5
 
-			if (is_equal_approx(p.x, old_tree_a) or is_equal_approx(p.x, old_tree_b)):
+			if is_equal_approx(p.x, old_tree_a) or is_equal_approx(p.x, old_tree_b):
 				if absf(p.z) > 9.9 and absf(p.z) < 21.1:
 					child.visible = false
 
@@ -95,7 +94,7 @@ static func _add_residential_buildings(root: Node3D) -> void:
 	var door_mat := _mat(Color(0.39, 0.24, 0.16))
 	var roof_mat := _mat(Color(0.70, 0.62, 0.52))
 
-	var index := 0
+	var index: int = 0
 
 	for side in [1.0, -1.0]:
 		for x in LOT_X:
@@ -110,11 +109,9 @@ static func _add_residential_buildings(root: Node3D) -> void:
 			var wall := _mat(wall_colors[index % wall_colors.size()])
 			index += 1
 
-			# Main two-storey building.
 			_box(building, Vector3(9.2, 6.6, 7.0),
 				Vector3(0.0, 3.3, 0.0), wall)
 
-			# Roof slab and parapet.
 			_box(building, Vector3(9.55, 0.22, 7.35),
 				Vector3(0.0, 6.62, 0.0), roof_mat, "season_roofs")
 
@@ -127,16 +124,14 @@ static func _add_residential_buildings(root: Node3D) -> void:
 			_box(building, Vector3(0.18, 0.75, 7.1),
 				Vector3(4.65, 7.0, 0.0), trim, "season_roofs")
 
-			# Decorative horizontal floor divider.
 			_box(building, Vector3(9.35, 0.16, 0.16),
 				Vector3(0.0, 3.35, -3.58), trim)
 
-			# Front windows: two floors, three sections.
 			for floor_index in range(2):
-				var y := 1.75 + float(floor_index) * 3.25
+				var y: float = 1.75 + float(floor_index) * 3.25
 
 				for window_index in range(3):
-					var wx := -3.0 + float(window_index) * 3.0
+					var wx: float = -3.0 + float(window_index) * 3.0
 
 					_box(building, Vector3(1.45, 1.55, 0.10),
 						Vector3(wx, y, -3.57), dark_trim)
@@ -156,7 +151,6 @@ static func _add_residential_buildings(root: Node3D) -> void:
 					_box(building, Vector3(0.06, 1.32, 0.06),
 						Vector3(wx, y, -3.69), trim)
 
-			# Balcony on the upper floor.
 			_box(building, Vector3(3.4, 0.16, 1.0),
 				Vector3(0.0, 3.75, -4.0), roof_mat)
 
@@ -171,7 +165,6 @@ static func _add_residential_buildings(root: Node3D) -> void:
 			_box(building, Vector3(3.55, 0.10, 0.10),
 				Vector3(0.0, 4.62, -4.45), balcony_metal)
 
-			# Ground-floor entrance.
 			_box(building, Vector3(1.35, 2.45, 0.12),
 				Vector3(0.0, 1.23, -3.62), dark_trim)
 
@@ -181,18 +174,15 @@ static func _add_residential_buildings(root: Node3D) -> void:
 			_box(building, Vector3(0.10, 0.10, 0.08),
 				Vector3(0.40, 1.15, -3.76), trim)
 
-			# Entrance canopy.
 			_box(building, Vector3(2.0, 0.14, 0.85),
 				Vector3(0.0, 2.58, -3.95), dark_trim)
 
-			# Exterior wall lamps.
 			for lamp_x in [-3.9, 3.9]:
 				_box(building, Vector3(0.20, 0.34, 0.12),
 					Vector3(lamp_x, 2.1, -3.65), trim)
 
-			# Side windows.
 			for floor_index in range(2):
-				var wy := 1.8 + float(floor_index) * 3.2
+				var wy: float = 1.8 + float(floor_index) * 3.2
 				_box(building, Vector3(0.10, 1.15, 1.5),
 					Vector3(-4.62, wy, 0.7), glass)
 				_box(building, Vector3(0.10, 1.15, 1.5),
@@ -207,7 +197,7 @@ static func _add_neighbourhood_trees(root: Node3D) -> void:
 		Color(0.25, 0.49, 0.29)
 	]
 
-	var index := 0
+	var index: int = 0
 
 	for side in [-1.0, 1.0]:
 		for x in [-35.0, -18.0, 0.0, 18.0, 35.0, 53.0]:
@@ -259,7 +249,7 @@ static func _add_gardens(root: Node3D) -> void:
 
 	for side in [-1.0, 1.0]:
 		for x in LOT_X:
-			var z := side * 10.3
+			var z: float = side * 10.3
 
 			_box(root, Vector3(4.2, 0.12, 1.4),
 				Vector3(float(x), 0.12, z), soil)
@@ -279,7 +269,7 @@ static func _add_crosswalk(root: Node3D) -> void:
 	var white := _mat(Color(0.94, 0.93, 0.86))
 
 	for i in range(8):
-		var x := -2.8 + float(i) * 0.8
+		var x: float = -2.8 + float(i) * 0.8
 		_box(root, Vector3(0.42, 0.025, 7.2),
 			Vector3(x, 0.052, 0.0), white)
 
@@ -290,7 +280,7 @@ static func _add_benches(root: Node3D) -> void:
 
 	for x in [-52.0, -12.0, 28.0, 52.0]:
 		for side in [-1.0, 1.0]:
-			var z := float(side) * 7.45
+			var z: float = float(side) * 7.45
 
 			_box(root, Vector3(1.65, 0.12, 0.48),
 				Vector3(x, 0.58, z), wood)
@@ -314,7 +304,7 @@ static func _add_road_details(root: Node3D) -> void:
 				Vector3(x, 0.145, side * 3.88), drain)
 
 	for x in [-64.0, 64.0]:
-		var z := -7.6 if x < 0.0 else 7.6
+		var z: float = -7.6 if x < 0.0 else 7.6
 
 		_box(root, Vector3(0.10, 2.2, 0.10),
 			Vector3(x, 1.1, z), sign_post)
