@@ -47,6 +47,7 @@ func build(p_sim: Sim) -> void:
     _trees()
     _interior()
     _npcs()
+    EnvironmentPolish.apply(self)
     ToonStyle.apply(self)
     sim.command_applied.connect(_on_command)
 
