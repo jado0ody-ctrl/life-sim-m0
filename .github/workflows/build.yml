@@ -2,7 +2,7 @@ name: Build M0 APK
 
 on:
   push:
-    branches: [main, master]
+    branches: [main, master, "feature/**"]
   workflow_dispatch:
 
 permissions:
@@ -56,6 +56,26 @@ jobs:
 
       - name: Import assets, probe models, run Linux checks (not Android, not performance)
         run: bash tools/run_tests.sh
+
+      - name: Render screenshots (Linux software rendering - NOT the phone)
+        continue-on-error: true
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb libgl1-mesa-dri libglx-mesa0 > /dev/null
+          mkdir -p "$GITHUB_WORKSPACE/shots-out" logs
+          SHOT_DIR="$GITHUB_WORKSPACE/shots-out" xvfb-run -a -s "-screen 0 1280x720x24" \
+            godot --path . --rendering-driver opengl3 --resolution 1280x576 res://tests/shots.tscn 2>&1 | tee logs/shots.log
+          ls -l "$GITHUB_WORKSPACE/shots-out"
+          test -n "$(ls -A "$GITHUB_WORKSPACE/shots-out")"
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lifesim-m0-screenshots-linux-software-render
+          path: shots-out
+          if-no-files-found: ignore
+          retention-days: 14
 
       - name: Export Android APK
         run: bash tools/export_apk.sh
