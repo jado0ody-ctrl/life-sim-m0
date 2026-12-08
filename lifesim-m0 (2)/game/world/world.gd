@@ -29,6 +29,8 @@ var interior_env: Environment
 var interior_lights: Array[OmniLight3D] = []
 var chair_node: StaticBody3D
 var sun: DirectionalLight3D
+var outdoor_environment: Environment
+var sky_material: ShaderMaterial
 
 const FURN := [
     {"tries": [["rug"]], "size": 3.0, "mode": "xz", "pos": Vector3(0, 0, -0.4), "yaw": 0.0},
