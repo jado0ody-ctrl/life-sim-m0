@@ -1,9 +1,14 @@
 class_name Player
 extends CharacterBody3D
 ## First-person body. Movement comes from TouchControls (or the scripted walk used by measured runs).
+## The camera stays at eye height inside the body: the player always sees through the character's eyes.
 
 const SPEED := 3.2
 const GRAVITY := 18.0
+const ACCEL := 22.0  # m/s^2 when starting to move
+const DECEL := 28.0  # m/s^2 when stopping
+const LOOK_SMOOTH := 28.0  # higher = snappier camera
+const DEADZONE := 0.12
 
 var yaw := 0.0
 var pitch := 0.0
@@ -13,6 +18,7 @@ var camera: Camera3D
 var ray: RayCast3D
 var autowalk := false
 var auto_target := Vector3.ZERO
+var _pending_look := Vector2.ZERO
 
 
 func _ready() -> void:
@@ -43,12 +49,12 @@ func teleport(pos: Vector3, new_yaw: float) -> void:
     velocity = Vector3.ZERO
     yaw = new_yaw
     pitch = 0.0
+    _pending_look = Vector2.ZERO
     rotation.y = yaw
 
 
 func add_look(d: Vector2) -> void:
-    yaw -= d.x * look_sens
-    pitch = clampf(pitch - d.y * look_sens, -1.2, 1.2)
+    _pending_look += d
 
 
 func target() -> Node:
@@ -65,7 +71,12 @@ func at_target(radius: float = 0.7) -> bool:
     return to.length() < radius
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+    # camera smoothing: apply a frame-rate independent share of the pending drag each frame
+    var take := _pending_look * (1.0 - exp(-LOOK_SMOOTH * delta))
+    _pending_look -= take
+    yaw -= take.x * look_sens
+    pitch = clampf(pitch - take.y * look_sens, -1.2, 1.2)
     rotation.y = yaw
     camera.rotation.x = pitch
 
@@ -81,12 +92,23 @@ func _physics_process(delta: float) -> void:
             dir = -b.z
         pitch = lerpf(pitch, 0.0, 0.1)
     else:
+        var mv := move_input
+        var ml := mv.length()
+        if ml < DEADZONE:
+            mv = Vector2.ZERO
+        else:
+            mv = mv.normalized() * pow(minf((ml - DEADZONE) / (1.0 - DEADZONE), 1.0), 1.3)
         var b2 := Basis(Vector3.UP, yaw)
-        dir = b2.x * move_input.x + (-b2.z) * move_input.y
+        dir = b2.x * mv.x + (-b2.z) * mv.y
     if dir.length() > 1.0:
         dir = dir.normalized()
-    velocity.x = dir.x * SPEED
-    velocity.z = dir.z * SPEED
+    var target_v := Vector3(dir.x, 0.0, dir.z) * SPEED
+    var rate := DECEL
+    if target_v.length() > 0.01:
+        rate = ACCEL
+    var hv := Vector3(velocity.x, 0.0, velocity.z).move_toward(target_v, rate * delta)
+    velocity.x = hv.x
+    velocity.z = hv.z
     if is_on_floor():
         velocity.y = -0.5
     else:
