@@ -2,6 +2,8 @@ extends RefCounted
 ## Egyptian-inspired residential neighbourhood.
 ## Procedural architecture and lightweight decorations for mobile devices.
 
+const NeighbourhoodDetails = preload("res://game/world/neighbourhood_details.gd")
+
 const LOT_X := [-27.0, -9.0, 9.0, 27.0]
 const HOUSE_Z := 15.0
 
@@ -14,6 +16,7 @@ static func apply(root: Node3D) -> void:
 	_add_crosswalk(root)
 	_add_benches(root)
 	_add_road_details(root)
+	NeighbourhoodDetails.apply(root)
 
 
 static func _mat(color: Color) -> StandardMaterial3D:
@@ -137,7 +140,7 @@ static func _add_residential_buildings(root: Node3D) -> void:
 						Vector3(wx, y, -3.57), dark_trim)
 
 					_box(building, Vector3(1.22, 1.32, 0.055),
-						Vector3(wx, y, -3.64), glass)
+						Vector3(wx, y, -3.64), glass, "window_glass")
 
 					_box(building, Vector3(0.07, 1.42, 0.06),
 						Vector3(wx, y, -3.69), trim)
@@ -152,7 +155,7 @@ static func _add_residential_buildings(root: Node3D) -> void:
 						Vector3(wx, y, -3.69), trim)
 
 			_box(building, Vector3(3.4, 0.16, 1.0),
-				Vector3(0.0, 3.75, -4.0), roof_mat)
+				Vector3(0.0, 3.75, -4.0), roof_mat, "season_ledges")
 
 			_box(building, Vector3(3.4, 0.12, 0.10),
 				Vector3(0.0, 4.35, -4.45), balcony_metal)
@@ -175,7 +178,7 @@ static func _add_residential_buildings(root: Node3D) -> void:
 				Vector3(0.40, 1.15, -3.76), trim)
 
 			_box(building, Vector3(2.0, 0.14, 0.85),
-				Vector3(0.0, 2.58, -3.95), dark_trim)
+				Vector3(0.0, 2.58, -3.95), dark_trim, "season_ledges")
 
 			for lamp_x in [-3.9, 3.9]:
 				_box(building, Vector3(0.20, 0.34, 0.12),
@@ -184,9 +187,9 @@ static func _add_residential_buildings(root: Node3D) -> void:
 			for floor_index in range(2):
 				var wy: float = 1.8 + float(floor_index) * 3.2
 				_box(building, Vector3(0.10, 1.15, 1.5),
-					Vector3(-4.62, wy, 0.7), glass)
+					Vector3(-4.62, wy, 0.7), glass, "window_glass")
 				_box(building, Vector3(0.10, 1.15, 1.5),
-					Vector3(4.62, wy, 0.7), glass)
+					Vector3(4.62, wy, 0.7), glass, "window_glass")
 
 
 static func _add_neighbourhood_trees(root: Node3D) -> void:
@@ -252,17 +255,19 @@ static func _add_gardens(root: Node3D) -> void:
 			var z: float = side * 10.3
 
 			_box(root, Vector3(4.2, 0.12, 1.4),
-				Vector3(float(x), 0.12, z), soil)
+				Vector3(float(x), 0.12, z), soil, "season_soil")
 
 			_box(root, Vector3(4.3, 0.18, 0.12),
 				Vector3(float(x), 0.20, z - side * 0.7), stone)
 
 			for plant_x in [-1.35, -0.45, 0.45, 1.35]:
-				_cylinder(root, 0.12, 0.48,
+				var plant := _cylinder(root, 0.12, 0.48,
 					Vector3(float(x) + plant_x, 0.38, z), green)
+				plant.add_to_group("season_plants")
 
-				_cylinder(root, 0.055, 0.12,
+				var bloom := _cylinder(root, 0.055, 0.12,
 					Vector3(float(x) + plant_x, 0.68, z), flower)
+				bloom.add_to_group("season_flowers")
 
 
 static func _add_crosswalk(root: Node3D) -> void:
@@ -283,7 +288,7 @@ static func _add_benches(root: Node3D) -> void:
 			var z: float = float(side) * 7.45
 
 			_box(root, Vector3(1.65, 0.12, 0.48),
-				Vector3(x, 0.58, z), wood)
+				Vector3(x, 0.58, z), wood, "season_ledges")
 
 			_box(root, Vector3(1.65, 0.12, 0.12),
 				Vector3(x, 0.95, z + side * 0.18), wood)
