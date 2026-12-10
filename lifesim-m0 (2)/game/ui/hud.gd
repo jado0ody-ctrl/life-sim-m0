@@ -4,23 +4,25 @@ extends CanvasLayer
 signal action(name: String)
 
 var stats: Label
-var game_time_label: Label
 var prompt: Label
 var banner: Label
+
+var date_panel: PanelContainer
+var clock_label: Label
+var date_label: Label
+var season_label: Label
 
 var menu: PanelContainer
 var report_panel: PanelContainer
 var report_label: Label
 var shadows_btn: Button
+var weather_btn: Button
 
 
 func _ready() -> void:
 	layer = 10
 
 	stats = _label(Vector2(24.0, 14.0), 18, false)
-
-	game_time_label = _label(Vector2(24.0, 42.0), 16, false)
-	game_time_label.text = "08:00 | Saturday, 1 January | Winter"
 
 	banner = _label(Vector2(24.0, 70.0), 20, false)
 	banner.modulate = Color(1.0, 0.5, 0.4)
@@ -30,6 +32,7 @@ func _ready() -> void:
 	var cross := _label(Vector2(632.0, 266.0), 28, false)
 	cross.text = "+"
 
+	_build_date_panel()
 	_build_menu()
 	_build_report()
 
@@ -52,12 +55,58 @@ func _label(pos: Vector2, size_px: int, centered: bool) -> Label:
 	return label_node
 
 
+## Top-centre calendar card: time, full date (weekday, day, month, year), season and weather.
+func _build_date_panel() -> void:
+	date_panel = PanelContainer.new()
+	date_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.05, 0.07, 0.12, 0.45)
+	style.set_corner_radius_all(10)
+	style.content_margin_left = 14.0
+	style.content_margin_right = 14.0
+	style.content_margin_top = 6.0
+	style.content_margin_bottom = 6.0
+	date_panel.add_theme_stylebox_override("panel", style)
+
+	var box := VBoxContainer.new()
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	date_panel.add_child(box)
+
+	clock_label = _card_label(box, 28)
+	date_label = _card_label(box, 18)
+	season_label = _card_label(box, 16)
+
+	clock_label.text = "08:00"
+	date_label.text = "Saturday, 1 January, Year 1"
+	season_label.text = "Winter"
+
+	add_child(date_panel)
+	date_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	date_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	date_panel.offset_top = 8.0
+
+
+func _card_label(parent: Node, size_px: int) -> Label:
+	var label_node := Label.new()
+
+	label_node.add_theme_font_size_override("font_size", size_px)
+	label_node.add_theme_color_override("font_outline_color", Color.BLACK)
+	label_node.add_theme_constant_override("outline_size", 5)
+	label_node.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label_node.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	parent.add_child(label_node)
+
+	return label_node
+
+
 func _btn(parent: Node, button_text: String, act: String) -> Button:
 	var button := Button.new()
 
 	button.text = button_text
-	button.custom_minimum_size = Vector2(480.0, 50.0)
-	button.add_theme_font_size_override("font_size", 22)
+	button.custom_minimum_size = Vector2(480.0, 44.0)
+	button.add_theme_font_size_override("font_size", 20)
 
 	button.pressed.connect(
 		func() -> void:
@@ -88,6 +137,10 @@ func _build_menu() -> void:
 	_btn(box, "Uncapped diagnostic (5 min)", "uncapped")
 
 	shadows_btn = _btn(box, "Shadows: OFF", "shadows")
+
+	weather_btn = _btn(box, "Weather: Auto", "weather")
+	_btn(box, "Calendar: skip 1 day", "next_day")
+	_btn(box, "Calendar: skip to next season", "next_season")
 
 	_btn(box, "Show last report", "report")
 
@@ -146,33 +199,32 @@ func set_stats(value: String) -> void:
 	stats.text = value
 
 
-func set_game_time(data: Dictionary) -> void:
-	var time_text: String = String(data.get("time_text", "08:00"))
-	var weekday: String = String(data.get("weekday", "Saturday"))
-	var day_number: int = int(data.get("day", 1))
-	var month_name: String = String(data.get("month_name", "January"))
+## weather is the label from SeasonController (empty until it exists). The calendar fields come straight from
+## GameClock.get_calendar_data(): there is no second clock here.
+func set_game_time(data: Dictionary, weather: String = "") -> void:
 	var season: String = String(data.get("season", "Winter"))
 
-	var weekend_text: String = ""
+	clock_label.text = String(data.get("time_text", "08:00"))
+	date_label.text = String(data.get("date_text", ""))
+
+	var line: String = "Season: %s" % season
+
+	if weather != "":
+		line += " | Weather: " + weather
 
 	if bool(data.get("is_weekend", false)):
-		weekend_text = " | Weekend"
+		line += " | Weekend"
 
 	var events: Array = data.get("events", [])
-	var event_text: String = ""
 
 	for event in events:
-		event_text += " | " + str(event)
+		line += " | " + str(event)
 
-	game_time_label.text = "%s | %s, %d %s | %s%s%s" % [
-		time_text,
-		weekday,
-		day_number,
-		month_name,
-		season,
-		weekend_text,
-		event_text
-	]
+	season_label.text = line
+
+
+func set_weather_button(label_text: String) -> void:
+	weather_btn.text = "Weather: " + label_text
 
 
 func set_prompt(value: String) -> void:
