@@ -3,6 +3,8 @@ extends RefCounted
 ## Everything is batched into MultiMeshes (one draw call per part), has no collision and casts no shadows, so walking,
 ## house entry and frame time are not affected. Building positions mirror EnvironmentPolish (same lots, same facade).
 
+const M3CityDetails = preload("res://game/world/m3_city_details.gd")
+
 const LOT_X := [-27.0, -9.0, 9.0, 27.0]
 const HOUSE_Z := 15.0
 const ROAD_HALF := 4.0
@@ -86,6 +88,7 @@ static func apply(root: Node3D) -> void:
 	_multi(root, lattice_bar, _vertex_color_material(), lattice)
 
 	_add_street_lamps(root)
+	M3CityDetails.apply(root)
 
 
 static func _building_transforms() -> Array[Transform3D]:
