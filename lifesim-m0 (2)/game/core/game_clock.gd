@@ -53,6 +53,28 @@ func advance_minutes(amount: int) -> void:
 	_emit_time()
 
 
+## Skips whole days (keeps the time of day). Used by the menu so seasons can be inspected without waiting hours.
+func advance_days(count: int) -> void:
+	if count <= 0:
+		return
+
+	_minute_accumulator = 0.0
+	advance_minutes(count * MINUTES_PER_DAY)
+
+
+## Skips to the first day of the next season (keeps the time of day).
+func advance_to_next_season() -> void:
+	var start_season: String = _season_for_month(month)
+	var guard: int = 0
+
+	while _season_for_month(month) == start_season and guard < 400:
+		_advance_day()
+		guard += 1
+
+	_minute_accumulator = 0.0
+	_emit_time()
+
+
 func sleep_until_morning(target_hour: int = 6) -> void:
 	var target_minutes: int = clampi(target_hour, 5, 10) * 60
 	var amount: int
