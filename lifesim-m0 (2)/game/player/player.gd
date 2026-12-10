@@ -9,6 +9,9 @@ const ACCEL := 22.0  # m/s^2 when starting to move
 const DECEL := 28.0  # m/s^2 when stopping
 const LOOK_SMOOTH := 28.0  # higher = snappier camera
 const DEADZONE := 0.12
+const JUMP_SPEED := 5.6  # about 0.87 m with GRAVITY 18: clears kerbs and benches, not walls
+const COYOTE_TIME := 0.10  # a jump is still allowed this long after walking off an edge
+const JUMP_BUFFER := 0.12  # a tap just before landing still counts
 
 var yaw := 0.0
 var pitch := 0.0
@@ -19,6 +22,8 @@ var ray: RayCast3D
 var autowalk := false
 var auto_target := Vector3.ZERO
 var _pending_look := Vector2.ZERO
+var _coyote := 0.0
+var _jump_buffer := 0.0
 
 
 func _ready() -> void:
@@ -55,6 +60,11 @@ func teleport(pos: Vector3, new_yaw: float) -> void:
 
 func add_look(d: Vector2) -> void:
     _pending_look += d
+
+
+## Called by the JUMP button. The jump only happens if the player is (or just was) standing on the ground.
+func request_jump() -> void:
+    _jump_buffer = JUMP_BUFFER
 
 
 func target() -> Node:
@@ -110,7 +120,19 @@ func _physics_process(delta: float) -> void:
     velocity.x = hv.x
     velocity.z = hv.z
     if is_on_floor():
-        velocity.y = -0.5
+        _coyote = COYOTE_TIME
     else:
-        velocity.y -= GRAVITY * delta
+        _coyote = maxf(0.0, _coyote - delta)
+    _jump_buffer = maxf(0.0, _jump_buffer - delta)
+    var jumped := false
+    if _jump_buffer > 0.0 and _coyote > 0.0 and not autowalk:
+        velocity.y = JUMP_SPEED
+        _jump_buffer = 0.0
+        _coyote = 0.0  # used up: no second jump while airborne
+        jumped = true
+    if not jumped:
+        if is_on_floor():
+            velocity.y = -0.5
+        else:
+            velocity.y -= GRAVITY * delta
     move_and_slide()
