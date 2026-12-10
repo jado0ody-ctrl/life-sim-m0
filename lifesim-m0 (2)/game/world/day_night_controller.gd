@@ -6,6 +6,9 @@ var outdoor_environment: Environment
 var sky_material: ShaderMaterial
 var sun: DirectionalLight3D
 
+# 0 at night .. 1 at noon; read by SeasonController so weather and lamps follow the same day/night cycle
+var daylight_amount: float = 1.0
+
 
 func setup(target_world: World) -> void:
 	world = target_world
@@ -37,6 +40,8 @@ func apply_time(data: Dictionary) -> void:
 		0.0,
 		1.0
 	)
+
+	daylight_amount = daylight
 
 	var dawn: float = 1.0 - clampf(
 		absf(hour - 6.0) / 2.0,
