@@ -1,13 +1,15 @@
 class_name TouchControls
 extends Control
-## Left side: floating virtual stick (move). Right side: drag to look. Round USE button, MENU button.
+## Left side: floating virtual stick (move). Right side: drag to look. Round USE and JUMP buttons, MENU button.
 ## Every touch index is tracked separately so move + look + use work at the same time.
 
 signal use_pressed
+signal jump_pressed
 signal menu_pressed
 
 const STICK_R := 90.0
 const USE_R := 58.0
+const JUMP_R := 50.0
 
 var enabled := true
 var move_vec := Vector2.ZERO  # x right, y forward
@@ -18,6 +20,8 @@ var _stick_pos := Vector2.ZERO
 var _look_id := -1
 var _use_id := -1
 var _use_center := Vector2.ZERO
+var _jump_id := -1
+var _jump_center := Vector2.ZERO
 var _menu_rect := Rect2()
 
 
@@ -31,6 +35,7 @@ func _ready() -> void:
 func _layout() -> void:
     var s := get_viewport_rect().size
     _use_center = Vector2(s.x - 130.0, s.y - 120.0)
+    _jump_center = Vector2(s.x - 285.0, s.y - 100.0)  # left of USE, same thumb; hit circles never overlap
     _menu_rect = Rect2(s.x - 120.0, 22.0, 96.0, 54.0)
     queue_redraw()
 
@@ -39,6 +44,7 @@ func reset_touches() -> void:
     _stick_id = -1
     _look_id = -1
     _use_id = -1
+    _jump_id = -1
     move_vec = Vector2.ZERO
     look_accum = Vector2.ZERO
     queue_redraw()
@@ -61,6 +67,9 @@ func _input(event: InputEvent) -> void:
             elif p.distance_to(_use_center) <= USE_R * 1.3 and _use_id == -1:
                 _use_id = event.index
                 use_pressed.emit()
+            elif p.distance_to(_jump_center) <= JUMP_R * 1.3 and _jump_id == -1:
+                _jump_id = event.index
+                jump_pressed.emit()
             elif p.x < width * 0.4 and _stick_id == -1:
                 _stick_id = event.index
                 _stick_origin = p
@@ -75,6 +84,8 @@ func _input(event: InputEvent) -> void:
                 _look_id = -1
             elif event.index == _use_id:
                 _use_id = -1
+            elif event.index == _jump_id:
+                _jump_id = -1
         queue_redraw()
     elif event is InputEventScreenDrag:
         if event.index == _stick_id:
@@ -97,7 +108,10 @@ func _draw() -> void:
     draw_circle(knob, 34.0, Color(1, 1, 1, 0.35))
     draw_circle(_use_center, USE_R, Color(1, 1, 1, 0.18 if _use_id == -1 else 0.4))
     draw_arc(_use_center, USE_R, 0.0, TAU, 40, Color(1, 1, 1, 0.5), 3.0)
+    draw_circle(_jump_center, JUMP_R, Color(1, 1, 1, 0.18 if _jump_id == -1 else 0.4))
+    draw_arc(_jump_center, JUMP_R, 0.0, TAU, 36, Color(1, 1, 1, 0.5), 3.0)
     var font := ThemeDB.fallback_font
+    draw_string(font, _jump_center + Vector2(-26.0, 8.0), "JUMP", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(1, 1, 1, 0.9))
     draw_string(font, _use_center + Vector2(-26.0, 9.0), "USE", HORIZONTAL_ALIGNMENT_LEFT, -1, 26, Color(1, 1, 1, 0.9))
     draw_rect(_menu_rect, Color(0, 0, 0, 0.35), true)
     draw_rect(_menu_rect, Color(1, 1, 1, 0.5), false, 2.0)
