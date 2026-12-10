@@ -2,6 +2,7 @@ extends Node3D
 
 const GameClockScript = preload("res://game/core/game_clock.gd")
 const DayNightControllerScript = preload("res://game/world/day_night_controller.gd")
+const SeasonControllerScript = preload("res://game/world/season_controller.gd")
 
 const CYCLE := 120.0
 const ENTER_AT := 80.0
@@ -32,6 +33,7 @@ var perf: PerfRecorder
 
 var game_clock
 var day_night
+var seasons
 
 var carrying: StaticBody3D = null
 
@@ -77,6 +79,10 @@ func _ready() -> void:
 	day_night.setup(world)
 	add_child(day_night)
 
+	seasons = SeasonControllerScript.new()
+	add_child(seasons)
+	seasons.setup(world, player, day_night)
+
 	game_clock.time_changed.connect(_on_game_time_changed)
 
 	_on_game_time_changed(game_clock.get_calendar_data())
@@ -88,6 +94,7 @@ func _ready() -> void:
 	add_child(perf)
 
 	controls.use_pressed.connect(_on_use)
+	controls.jump_pressed.connect(_on_jump)
 	controls.menu_pressed.connect(_open_menu)
 
 	hud.action.connect(_on_menu_action)
@@ -144,6 +151,19 @@ func _on_menu_action(act: String) -> void:
 			world.set_shadows(shadows)
 
 			hud.shadows_btn.text = "Shadows: ON" if shadows else "Shadows: OFF"
+
+		"weather":
+			var weather_label: String = seasons.cycle_weather_override()
+			hud.set_weather_button(weather_label)
+			seasons.request_snap()
+			_on_game_time_changed(game_clock.get_calendar_data())
+
+		"next_day":
+			game_clock.advance_days(1)
+
+		"next_season":
+			seasons.request_snap()
+			game_clock.advance_to_next_season()
 
 		"report":
 			hud.show_report(last_report)
@@ -207,6 +227,13 @@ func _on_command(cmd: Dictionary) -> void:
 		"exit_house":
 			player.teleport(world.exit_spawn, world.exit_yaw)
 			player.camera.environment = null
+
+
+func _on_jump() -> void:
+	if run_mode != "":
+		return
+
+	player.request_jump()
 
 
 func _on_use() -> void:
@@ -355,11 +382,18 @@ func _run_step(delta: float) -> void:
 
 
 func _on_game_time_changed(data: Dictionary) -> void:
+	# order matters: the day/night controller writes absolute values, the season controller then tints them
 	if day_night != null:
 		day_night.apply_time(data)
 
+	var weather_text := ""
+
+	if seasons != null:
+		seasons.apply_time(data)
+		weather_text = seasons.get_weather_label()
+
 	if hud != null:
-		hud.set_game_time(data)
+		hud.set_game_time(data, weather_text)
 
 
 func _update_hud() -> void:
