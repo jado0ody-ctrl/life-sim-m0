@@ -25,6 +25,12 @@ func _run() -> void:
     var player := Player.new()
     add_child(player)
     world.set_shadows(true)
+    var day_night := DayNightController.new()
+    day_night.setup(world)
+    add_child(day_night)
+    var seasons := SeasonController.new()
+    add_child(seasons)
+    seasons.setup(world, player, day_night)
     var org := World.INTERIOR_ORIGIN
     var views := [
         {"name": "01_street_from_spawn", "pos": world.street_spawn, "yaw": PI, "inside": false},
@@ -34,6 +40,45 @@ func _run() -> void:
         {"name": "05_interior_window", "pos": org + Vector3(-1.5, 0.1, 1.2), "yaw": _yaw_to(org + Vector3(-1.5, 0.1, 1.2), org + Vector3(2.2, 0.1, -3.0)), "inside": true},
         {"name": "06_interior_bookcase", "pos": org + Vector3(2.4, 0.1, 1.0), "yaw": _yaw_to(org + Vector3(2.4, 0.1, 1.0), org + Vector3(-3.6, 0.1, -1.0)), "inside": true},
     ]
+    # Season / weather views: the real calendar data drives the real controllers, exactly like in the game.
+    var clock := GameClock.new()
+    var looks := [
+        {"name": "07_spring_clear", "month": 4, "hour": 12, "weather": "Clear"},
+        {"name": "08_summer_clear", "month": 7, "hour": 12, "weather": "Clear"},
+        {"name": "09_autumn_clear", "month": 10, "hour": 12, "weather": "Clear"},
+        {"name": "10_winter_snow", "month": 1, "hour": 12, "weather": "Snow"},
+        {"name": "11_rain_spring", "month": 4, "hour": 12, "weather": "Rain"},
+        {"name": "12_winter_night", "month": 1, "hour": 21, "weather": "Clear"},
+    ]
+    var street_view: Dictionary = views[0]
+    for look in looks:
+        clock.month = int(look["month"])
+        clock.day = 12
+        clock.minute_of_day = int(look["hour"]) * 60
+        while seasons.get_override() != String(look["weather"]):
+            seasons.cycle_weather_override()
+        seasons.request_snap()
+        var data := clock.get_calendar_data()
+        day_night.apply_time(data)
+        seasons.apply_time(data)
+        player.teleport(street_view["pos"], float(street_view["yaw"]))
+        player.camera.environment = null
+        for i in range(40):
+            await get_tree().process_frame
+        await RenderingServer.frame_post_draw
+        var simg := get_viewport().get_texture().get_image()
+        var spath := out.path_join(String(look["name"]) + ".png")
+        var serr := simg.save_png(spath)
+        print("SHOT %s -> %s (error code %d, size %s)" % [look["name"], spath, serr, str(simg.get_size())])
+    # back to the default look for the original views
+    clock.month = 1
+    clock.minute_of_day = 8 * 60
+    while seasons.get_override() != "Auto":
+        seasons.cycle_weather_override()
+    seasons.request_snap()
+    var base_data := clock.get_calendar_data()
+    day_night.apply_time(base_data)
+    seasons.apply_time(base_data)
     for v in views:
         player.teleport(v["pos"], float(v["yaw"]))
         if bool(v["inside"]):
